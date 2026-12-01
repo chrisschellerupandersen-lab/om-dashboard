@@ -24,3 +24,7 @@ replace_mgmt.py
 # Prisscraper: login-session og snapshots (må ikke i git)
 .portal_profil/
 prissnapshot_*.json
+
+# Lokale indstillinger og logfiler (kan indeholde hemmeligheder) – må ikke i git
+.claude/settings.local.json
+server.log

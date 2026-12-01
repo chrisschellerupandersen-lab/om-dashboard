@@ -34,7 +34,7 @@ import requests
 
 BASIS_URL      = "https://organicmarket-b2b.dk"
 RAILWAY_URL    = os.environ.get("RAILWAY_URL", "https://om-dashboard-production-0f3a.up.railway.app")
-WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "OM-Greve-2026-Hemlig")
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 # Browserprofil hvor din login-session gemmes (må ALDRIG i git).
 PROFIL_DIR = Path(__file__).parent / ".portal_profil"

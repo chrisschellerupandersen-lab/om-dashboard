@@ -5,13 +5,14 @@ Læser en JSON-fil med {linjer:[{varenavn, pris_ex_moms, gyldig_fra}]}.
 Kør:  python prisperiode_sync.py [fil.json]
 Standard-fil: bagerpriser_uge28.json
 """
+import os
 import sys
 import json
 import requests
 from pathlib import Path
 
 RAILWAY_URL    = "https://om-dashboard-production-0f3a.up.railway.app"
-WEBHOOK_SECRET = "OM-Greve-2026-Hemlig"
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 
 def synk(fil: str = "bagerpriser_uge28.json"):

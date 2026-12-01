@@ -28,7 +28,7 @@ from pathlib import Path
 
 # ── Konfiguration ─────────────────────────────────────────────────────────────
 RAILWAY_URL    = "https://om-dashboard-production-0f3a.up.railway.app"
-WEBHOOK_SECRET = "OM-Greve-2026-Hemlig"
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 # ─────────────────────────────────────────────────────────────────────────────
 
 

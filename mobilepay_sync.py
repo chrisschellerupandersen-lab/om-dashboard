@@ -41,7 +41,7 @@ if _env.exists():
 
 # ── Konfiguration ─────────────────────────────────────────────────────────────
 RAILWAY_URL    = "https://om-dashboard-production-0f3a.up.railway.app"
-WEBHOOK_SECRET = "OM-Greve-2026-Hemlig"
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 MP_CLIENT_ID     = os.environ.get("MP_CLIENT_ID", "")
 MP_CLIENT_SECRET = os.environ.get("MP_CLIENT_SECRET", "")

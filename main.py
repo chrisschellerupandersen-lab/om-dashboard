@@ -4,6 +4,7 @@ import base64
 import re
 import json
 import tempfile
+import secrets
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -932,8 +933,10 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
-SECRET_KEY        = os.environ.get("SECRET_KEY",         "skift-mig-i-railway-variables")
-WEBHOOK_SECRET    = os.environ.get("WEBHOOK_SECRET",     "OM-Greve-2026-Hemlig")
+# Ingen hardcodede standardværdier: mangler miljøvariablen, fås en tilfældig værdi,
+# så ingen kan gætte den. Sæt altid SECRET_KEY og WEBHOOK_SECRET i Railway.
+SECRET_KEY        = os.environ.get("SECRET_KEY")         or secrets.token_urlsafe(32)
+WEBHOOK_SECRET    = os.environ.get("WEBHOOK_SECRET")     or secrets.token_urlsafe(32)
 DASHBOARD_USER    = os.environ.get("DASHBOARD_USERNAME", "linda")
 DASHBOARD_PASS    = os.environ.get("DASHBOARD_PASSWORD", "")
 

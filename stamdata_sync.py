@@ -2,13 +2,14 @@
 Uploader Varestamdata.xlsx til Railway.
 Kør: python stamdata_sync.py
 """
+import os
 import requests
 import openpyxl
 from pathlib import Path
 
 FIL           = Path(r"G:\Mit drev\Organic Marked\Shopbox\Varestamdata.xlsx")
 RAILWAY_URL   = "https://om-dashboard-production-0f3a.up.railway.app"
-WEBHOOK_SECRET = "OM-Greve-2026-Hemlig"
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 
 def parse():

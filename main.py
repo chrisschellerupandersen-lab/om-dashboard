@@ -394,34 +394,6 @@ def _planlagt_social_generering():
         print(f"[Social generering exception] {str(e)[:150]}")
 
 
-def _planlagt_mobilepay_sync():
-    """Ugentlig MobilePay-sync: henter de seneste 8 dages omsætning fra Vipps
-    MobilePay Report API (client-credentials, ingen manuel eksport) og gemmer
-    direkte i mobilepay_dag. Idempotent — overlap på dage er harmløst.
-    Kører kun hvis MP-credentials er sat som env-variabler på serveren."""
-    from datetime import date as _d, timedelta as _td
-    if not (os.environ.get("MP_CLIENT_ID") and os.environ.get("MP_LEDGER_ID")):
-        print("[MobilePay auto-sync] springer over — MP_CLIENT_ID/MP_LEDGER_ID mangler")
-        return
-    try:
-        import mobilepay_sync as mps
-        idag = _d.today()
-        datoer = [(idag - _td(days=i)).isoformat() for i in range(7, -1, -1)]  # 8 dage m. overlap
-        linjer = []
-        for dato in datoer:
-            try:
-                inkl = mps.fetch_dag(dato)
-            except Exception as e:
-                print(f"[MobilePay auto-sync] {dato} fejl: {str(e)[:80]}")
-                continue
-            linjer.append({"dato": dato, "omsaetning_inkl": inkl, "kilde": "api"})
-        if linjer:
-            n = database.gem_mobilepay_dag(linjer, beskyt_positiv=True)
-            print(f"[MobilePay auto-sync OK] {n} dage opdateret ({datoer[0]}..{datoer[-1]})")
-    except Exception as e:
-        print(f"[MobilePay auto-sync exception] {str(e)[:150]}")
-
-
 _loyalitet_foerste_koersel = True
 _notifikation_foerste_koersel = True
 
@@ -867,10 +839,6 @@ async def lifespan(app: FastAPI):
     # Social selling: generér dagens opslag hver morgen kl. 06:30
     _scheduler.add_job(_planlagt_social_generering, "cron", hour=6, minute=30)
     jobs.append("Social opslag: dagligt 06:30")
-    # MobilePay: ugentlig sync fra Vipps Report API (kun hvis credentials er sat)
-    if os.environ.get("MP_CLIENT_ID") and os.environ.get("MP_LEDGER_ID"):
-        _scheduler.add_job(_planlagt_mobilepay_sync, "cron", day_of_week="mon", hour=5, minute=30)
-        jobs.append("MobilePay auto-sync: mandag 05:30")
     # Loyalitets-app: bonner med mail → stempler (kun hvis nøglen er sat)
     if os.environ.get("SHOPBOX_INGEST_SECRET"):
         _scheduler.add_job(_planlagt_loyalitet_sync, "interval", minutes=5,
@@ -2924,7 +2892,7 @@ async def mobilepay_gem(request: Request):
 
 @app.post("/api/mobilepay/dagssalg")
 async def mobilepay_dagssalg(request: Request):
-    """Webhook: modtager daglig MP-omsætning fra mobilepay_sync.py."""
+    """Webhook: modtager MP-omsætning fra mobilepay_csv_import.py."""
     try:
         body = await request.json()
     except Exception:
@@ -2953,102 +2921,11 @@ async def api_mobilepay_dag(request: Request, fra: str = None, til: str = None):
 
 @app.get("/api/mobilepay/status")
 async def api_mobilepay_status(request: Request):
-    """Diagnose (secret ELLER login): er Vipps-nøglerne sat på serveren, og hvor
-    friske er mobilepay_dag-data. Bruges til at se om auto-synken virker."""
+    """Diagnose (secret ELLER login): hvor friske er mobilepay_dag-data.
+    MobilePay indlæses manuelt via mobilepay_csv_import.py."""
     if request.query_params.get("secret") != WEBHOOK_SECRET:
         _kræv_login(request)
-    har_creds = bool(os.environ.get("MP_CLIENT_ID") and os.environ.get("MP_LEDGER_ID"))
-    st = database.mobilepay_status()
-    st["credentials_sat"] = har_creds
-    st["auto_sync_aktiv"] = har_creds  # jobbet registreres kun når nøglerne er sat
-
-    def _mask(v):
-        """Maskeret diagnose: længde + yderste tegn + om der er usynligt mellemrum —
-        afslører IKKE selve værdien."""
-        if v is None:
-            return {"sat": False}
-        s = str(v)
-        return {"sat": True, "laengde": len(s),
-                "start": s[:3], "slut": s[-2:] if len(s) >= 2 else s,
-                "whitespace_i_kant": s != s.strip()}
-    st["env_diagnose"] = {k: _mask(os.environ.get(k)) for k in
-                          ("MP_CLIENT_ID", "MP_CLIENT_SECRET", "MP_MSN", "MP_LEDGER_ID")}
-    return st
-
-
-@app.get("/api/mobilepay/ledgers")
-async def api_mobilepay_ledgers(request: Request):
-    """Slå ledger-ID op (secret ELLER login) når MP_CLIENT_ID/SECRET/MSN er sat på
-    Railway — så man kan finde værdien til MP_LEDGER_ID uden at køre noget lokalt."""
-    if request.query_params.get("secret") != WEBHOOK_SECRET:
-        _kræv_login(request)
-    if not (os.environ.get("MP_CLIENT_ID") and os.environ.get("MP_CLIENT_SECRET")
-            and os.environ.get("MP_MSN")):
-        return {"ok": False, "fejl": "Sæt MP_CLIENT_ID, MP_CLIENT_SECRET og MP_MSN på Railway først"}
-    try:
-        import mobilepay_sync as mps, requests as _rq
-        r = _rq.get(f"{mps.MP_BASE}/settlement/v1/ledgers", headers=mps._hdrs(), timeout=15)
-        if r.status_code != 200:
-            return {"ok": False, "fejl": f"HTTP {r.status_code}: {r.text[:150]}"}
-        items = r.json().get("items", [])
-        return {"ok": True, "ledgers": [
-            {"ledgerId": l.get("ledgerId"), "currency": l.get("currency"),
-             "salesUnits": [u.get("name") for u in l.get("salesUnits", [])]}
-            for l in items]}
-    except Exception as e:
-        return {"ok": False, "fejl": str(e)[:200]}
-
-
-@app.get("/api/mobilepay/debug-dato")
-async def api_mobilepay_debug_dato(request: Request, dato: str):
-    """Rå Vipps funds/dates-svar for én dato — til at forstå dato-nøgle (salgs- vs.
-    afregningsdato) og entryType. Secret ELLER login."""
-    if request.query_params.get("secret") != WEBHOOK_SECRET:
-        _kræv_login(request)
-    try:
-        import mobilepay_sync as mps, requests as _rq
-        url = f"{mps.MP_BASE}/report/v2/ledgers/{mps.MP_LEDGER_ID}/funds/dates/{dato}"
-        r = _rq.get(url, headers=mps._hdrs(), timeout=15)
-        if r.status_code != 200:
-            return {"ok": False, "http": r.status_code, "body": r.text[:300]}
-        items = r.json().get("items", [])
-        typer = {}
-        for it in items:
-            typer[it.get("entryType")] = typer.get(it.get("entryType"), 0) + 1
-        return {"ok": True, "dato": dato, "antal_items": len(items),
-                "entryTypes": typer, "items": items[:15]}
-    except Exception as e:
-        return {"ok": False, "fejl": str(e)[:200]}
-
-
-@app.get("/api/mobilepay/debug-sales")
-async def api_mobilepay_debug_sales(request: Request, dato: str = None, feed: int = 0):
-    """Test Vipps SALES-API (hvad der blev solgt, salgsdato) i stedet for funds.
-    /sales/report/v1/ledgers/{ledger}/dates/{dato}. Secret ELLER login."""
-    if request.query_params.get("secret") != WEBHOOK_SECRET:
-        _kræv_login(request)
-    try:
-        import mobilepay_sync as mps, requests as _rq
-        base = f"{mps.MP_BASE}/sales/report/v1/ledgers/{mps.MP_LEDGER_ID}"
-        url = f"{base}?pageSize=1000" if feed else f"{base}/dates/{dato}"
-        r = _rq.get(url, headers=mps._hdrs(), timeout=25)
-        out = {"ok": r.status_code == 200, "http": r.status_code, "url": url.replace(mps.MP_BASE, "")}
-        try:
-            j = r.json()
-        except Exception:
-            out["body"] = r.text[:400]; return out
-        if isinstance(j, dict):
-            out["top_keys"] = list(j.keys())
-            if r.status_code != 200:
-                out["fejl_body"] = json.dumps(j, ensure_ascii=False)[:400]
-            items = j.get("items") or j.get("sales") or []
-        else:
-            items = j if isinstance(j, list) else []
-        out["antal_items"] = len(items)
-        out["items"] = items[:5]
-        return out
-    except Exception as e:
-        return {"ok": False, "fejl": str(e)[:200]}
+    return database.mobilepay_status()
 
 
 @app.post("/api/mobilepay/slet-dag")
@@ -3062,51 +2939,6 @@ async def api_mobilepay_slet_dag(request: Request):
             and body.get("secret") != WEBHOOK_SECRET):
         _kræv_login(request)
     return {"slettet": database.slet_mobilepay_dage(body.get("datoer") or [])}
-
-
-@app.post("/api/mobilepay/sync-nu")
-async def api_mobilepay_sync_nu(request: Request):
-    """Manuel MobilePay-sync (secret ELLER login): kør Vipps-synken med det samme
-    i stedet for at vente på mandags-jobbet. Body: {historisk:true} = fuld feed-
-    backfill af al historik; ellers {dage:N} (default 8 seneste dage, idempotent)."""
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    if (request.query_params.get("secret") != WEBHOOK_SECRET
-            and body.get("secret") != WEBHOOK_SECRET):
-        _kræv_login(request)
-    if not (os.environ.get("MP_CLIENT_ID") and os.environ.get("MP_LEDGER_ID")):
-        return {"ok": False, "credentials_sat": False,
-                "fejl": "MP_CLIENT_ID/MP_LEDGER_ID er ikke sat som env-vars på Railway"}
-    try:
-        import mobilepay_sync as mps
-        from datetime import date as _d, timedelta as _td
-        fra, til = body.get("fra"), body.get("til")
-        if fra and til:
-            # Autoritativ per-dato-backfill over et spænd (fylder også 0-dage).
-            d0 = _d.fromisoformat(fra); d1 = _d.fromisoformat(til)
-            datoer = [(d0 + _td(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
-            linjer = [{"dato": dato, "omsaetning_inkl": mps.fetch_dag(dato), "kilde": "api"}
-                      for dato in datoer]
-        elif body.get("historisk"):
-            day_totals = mps.fetch_historisk()
-            linjer = [{"dato": d, "omsaetning_inkl": v, "kilde": "api-feed"}
-                      for d, v in sorted(day_totals.items())]
-        else:
-            n = int(body.get("dage") or 8)
-            idag = _d.today()
-            datoer = [(idag - _td(days=i)).isoformat() for i in range(n - 1, -1, -1)]
-            linjer = [{"dato": dato, "omsaetning_inkl": mps.fetch_dag(dato), "kilde": "api"}
-                      for dato in datoer]
-        antal = database.gem_mobilepay_dag(linjer, beskyt_positiv=True) if linjer else 0
-        m_oms = sum(1 for l in linjer if (l.get("omsaetning_inkl") or 0) > 0)
-        return {"ok": True, "credentials_sat": True, "dage_gemt": antal,
-                "dage_m_omsaetning": m_oms,
-                "foerste": linjer[0]["dato"] if linjer else None,
-                "sidste": linjer[-1]["dato"] if linjer else None}
-    except Exception as e:
-        return {"ok": False, "credentials_sat": True, "fejl": str(e)[:200]}
 
 
 @app.post("/api/mobilepay/upload-csv")

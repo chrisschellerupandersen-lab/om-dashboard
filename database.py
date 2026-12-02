@@ -6710,7 +6710,7 @@ def hent_retur_tgtg_anbefaling(dato: str = None) -> Dict:
 # ── BESTILLINGSBEREGNER ───────────────────────────────────────────────────────
 
 _SI_MAANED = {1:.88, 2:.83, 3:.87, 4:1.10, 5:1.12, 6:1.15,
-              7:1.08, 8:1.10, 9:1.00, 10:.97, 11:.95, 12:1.85}
+              7:1.08, 8:1.10, 9:1.00, 10:.97, 11:.95, 12:1.0}  # dec sat til 1.0 (2/12-2026) — 1.85 gav uge 50 = 1612 stk
 
 # Manuelle overrides — vinder over dynamiske begivenheder.
 # Bruges til at finjustere faktorer for specifikke år/uger.

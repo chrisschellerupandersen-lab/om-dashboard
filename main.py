@@ -731,8 +731,8 @@ def _dobbelt_stempel_tjek(start: bool = False) -> dict:
       - rest_pct  = dagens rest / dagens levering (uden kage)        >= DOBBELT_REST_PCT (50)
       - salg_pct  = dagens omsætning / snit af samme ugedag de seneste
                     4 uger frem til samme klokkeslæt                   <  DOBBELT_SALG_PCT (80)
-    Med start=True kaldes loyalitets-appen, som starter kampagnen og sender mails
-    (appen tillader højst én pr. dag og én automatisk pr. 7 dage).
+    Med start=True sendes et forslag til personalet med et godkend-link (loyalitets-appen).
+    Kampagnen starter først, når personalet trykker godkend. Dashboardet starter aldrig selv.
     Uden salgsdata i dag eller uden historik startes intet."""
     try:
         from datetime import datetime, timedelta
@@ -798,13 +798,16 @@ def _dobbelt_stempel_tjek(start: bool = False) -> dict:
             if not secret:
                 ud["fejl"] = "SHOPBOX_INGEST_SECRET mangler"
                 return ud
-            r = requests.post(f"{shopbox_sync.LOYALITET_URL}/_api/kampagne/start",
-                              headers={"X-Webhook-Secret": secret}, json={}, timeout=120)
+            begrundelse = (f"Rest {rest_pct}% af leveringen (grænse {rest_graense:.0f}%). "
+                           f"Salg indtil kl. {nu.hour}: {round(salg_idag)} kr, normalt {round(norm)} kr "
+                           f"({salg_pct}%, grænse {salg_graense:.0f}%).")
+            r = requests.post(f"{shopbox_sync.LOYALITET_URL}/_api/kampagne/forslag",
+                              headers={"X-Webhook-Secret": secret}, json={"begrundelse": begrundelse}, timeout=120)
             try:
                 svar = r.json()
             except Exception:
                 svar = {"error": r.text[:150]}
-            ud["startet"] = bool(r.ok and svar.get("ok"))
+            ud["forslag_sendt"] = bool(r.ok and svar.get("ok"))
             ud["app_svar"] = svar
         if start:
             print(f"[Dobbelt stempel] {ud}")
@@ -827,6 +830,22 @@ def _planlagt_lager_sync():
 
 def _planlagt_dobbelt_stempel():
     _dobbelt_stempel_tjek(start=True)
+
+
+def _planlagt_ryd_poser():
+    """Om aftenen (efter lukning): slet poser fra tidligere dage, der ikke blev solgt."""
+    try:
+        import requests
+        import shopbox_sync
+        secret = os.environ.get("SHOPBOX_INGEST_SECRET", "").strip()
+        if not secret:
+            print("[Ryd poser] SHOPBOX_INGEST_SECRET mangler")
+            return
+        r = requests.post(f"{shopbox_sync.LOYALITET_URL}/_api/dagspakker/ryd",
+                          headers={"X-Webhook-Secret": secret}, json={}, timeout=60)
+        print(f"[Ryd poser] {r.status_code} {r.text[:150]}")
+    except Exception as e:
+        print(f"[Ryd poser exception] {str(e)[:150]}")
 
 
 @asynccontextmanager
@@ -857,6 +876,9 @@ async def lifespan(app: FastAPI):
             _scheduler.add_job(_planlagt_dobbelt_stempel, "cron", hour=_dobbelt_time, minute=0,
                                timezone="Europe/Copenhagen")
             jobs.append(f"Dobbelt stempel-tjek: dagligt {_dobbelt_time:02d}:00")
+        # Usolgte poser fra tidligere dage slettes hver aften kl. 20:05 (efter lukning)
+        _scheduler.add_job(_planlagt_ryd_poser, "cron", hour=20, minute=5, timezone="Europe/Copenhagen")
+        jobs.append("Ryd usolgte poser: dagligt 20:05")
         # "Mangler stempel"-mails fra Gmail: hvert 15. min kl. 6–22
         if os.environ.get("GMAIL_TOKEN_JSON"):
             _scheduler.add_job(_planlagt_mangler_stempel, "cron", hour="6-22", minute="*/15",

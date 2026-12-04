@@ -125,7 +125,7 @@ _ORGANIC_BAKERY = [
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 6, "son": 6}},
     # Nye varer (uge 49, portal-ordre #1149). Shopbox-SKU kommer når varerne er oprettet der → salg matches på navn indtil da.
     # Seed = ordre #1149; indkøb = portalens ex moms-pris; udsalg 2× indkøb (skøn).
-    {"navn": "Christmas cremebolle m. kirsebær", "indkoeb": 20.6, "udsalg": 41.2, "gruppe": "standard", "kilde": [], "salg_kilde": [],
+    {"navn": "Christmas cremebolle m. kirsebær", "indkoeb": 20.6, "udsalg": 41.2, "gruppe": "standard", "kilde": [], "salg_kilde": [10544],
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 6, "son": 6}},
     {"navn": "Rasmus' Ølkage",          "indkoeb": 39.6, "udsalg": 79.2,  "gruppe": "kage",     "kilde": [], "salg_kilde": [],
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 0, "son": 0}},
@@ -244,6 +244,10 @@ def _kombo_navn(navn: str) -> str:
     n = (navn or "").lower()
     if "kaffe" in n and "wien" in n:
         return "Kaffe + valgfri wienerbrød"
+    # Christmas cremebolle sælges også som kombo (med kaffe). Den skal tælle på
+    # selve varen, så den samme linje vises i stedet for en anonym combo-linje.
+    if "cremebolle" in n and "kirsebær" in n:
+        return "Christmas cremebolle m. kirsebær"
     return navn
 
 

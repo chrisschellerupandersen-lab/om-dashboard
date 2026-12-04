@@ -309,8 +309,17 @@ def _conn() -> sqlite3.Connection:
     db_dir = os.path.dirname(DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    # timeout: vent på lås i stedet for straks "database is locked" (flere
+    # samtidige requests + Gmail-/import-jobs skriver til samme fil).
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
+    try:
+        # WAL: læsere blokerer ikke skrivere (journal_mode er persistent i filen).
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=15000")
+    except sqlite3.Error:
+        pass
     return conn
 
 
@@ -813,6 +822,7 @@ def init_db():
             "ALTER TABLE transaktioner ADD COLUMN time_start INTEGER DEFAULT -1",
             "ALTER TABLE transaktioner ADD COLUMN tid TEXT DEFAULT ''",
             "ALTER TABLE transaktioner ADD COLUMN bon_nr TEXT DEFAULT ''",
+            "CREATE INDEX IF NOT EXISTS idx_trans_bon ON transaktioner(bon_nr)",
             # Kilde: 'shopbox' (ægte API-sync) el. 'manuel' (bro-bon tastet mens en
             # bon hænger usynkroniseret på kassen). Manuelle dedup'es på bon_nr.
             "ALTER TABLE transaktioner ADD COLUMN kilde TEXT DEFAULT 'shopbox'",

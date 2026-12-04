@@ -9,7 +9,7 @@
 // ── KONFIGURATION ─────────────────────────────────────────────────────────────
 const RAILWAY_URL    = 'https://bestilling-app-production.up.railway.app/api/opdater-rapport';
 const DASHBOARD_URL  = 'https://om-dashboard-production-0f3a.up.railway.app/api/opdater-rapport';
-const WEBHOOK_SECRET = 'OM-Greve-2026-Hemlig';
+const WEBHOOK_SECRET = 'INDSÆT_HEMMELIGHED_HER';   // ligger kun i Apps Script, ikke i repoet
 // Matcher BÅDE det danske og det engelske rapportnavn (Shopbox omdøbte
 // "Varesalgsrapport" → "Items Sales Report" d. 31/7-2026). {a b} = ELLER i Gmail-søgning.
 const SØGEORD        = '{Varesalgsrapport "Items Sales Report"}';
@@ -109,6 +109,65 @@ function ryddGamleRapporter() {
   }
   Logger.log('Oprydning: ' + antal + ' gamle rapport(er) flyttet til papirkurv (beholdt ' +
              Math.min(BEHOLD_RAPPORTER, tråde.length) + ')');
+}
+
+// ── UGENTLIG PERMANENT OPRYDNING (kør hver søndag via trigger) ────────────────
+/**
+ * Sletter PERMANENT alle behandlede rapport-mails (label 'rapport-sendt'),
+ * undtagen de nyeste BEHOLD_RAPPORTER. Tømmer også papirkurven for disse mails.
+ * Rører KUN mails med label 'rapport-sendt' — de er allerede sendt til Railway
+ * og dashboard, så ingen data går tabt. Kræver Gmail API-tjenesten (se opsætning).
+ *
+ * Sæt OPRYD_TØR_KØRSEL = false først, når du har set loggen og er tilfreds.
+ */
+var OPRYD_TØR_KØRSEL = true;
+
+function ugentligOpryddingSøndag() {
+  // Aktive (ikke i papirkurv) — nyeste først; de nyeste BEHOLD_RAPPORTER springes over
+  var aktive = hentBeskedIds('label:' + LABEL_NAVN + ' -in:trash');
+  var slettes = aktive.slice(BEHOLD_RAPPORTER);
+  // Allerede i papirkurven — slettes altid
+  slettes = slettes.concat(hentBeskedIds('in:trash label:' + LABEL_NAVN));
+
+  Logger.log('Oprydning søndag: ' + aktive.length + ' aktive, ' + slettes.length +
+             ' slettes permanent (beholder ' + Math.min(BEHOLD_RAPPORTER, aktive.length) + ')' +
+             (OPRYD_TØR_KØRSEL ? ' — TØR KØRSEL, intet slettet' : ''));
+
+  if (OPRYD_TØR_KØRSEL) return;
+
+  for (var i = 0; i < slettes.length; i += 1000) {
+    Gmail.Users.Messages.batchDelete({ ids: slettes.slice(i, i + 1000) }, 'me');
+  }
+  Logger.log('Oprydning søndag: ✓ ' + slettes.length + ' mails slettet permanent');
+}
+
+function hentBeskedIds(søgning) {
+  var ids = [];
+  var token = null;
+  do {
+    var opts = { q: søgning, maxResults: 500 };
+    if (token) opts.pageToken = token;
+    var svar = Gmail.Users.Messages.list('me', opts);
+    (svar.messages || []).forEach(function(m) { ids.push(m.id); });
+    token = svar.nextPageToken;
+  } while (token);
+  return ids;
+}
+
+// ── OPSÆT SØNDAGSTRIGGER (kør én gang manuelt) ────────────────────────────────
+function opretSøndagsTrigger() {
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'ugentligOpryddingSøndag') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('ugentligOpryddingSøndag')
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.SUNDAY)
+    .atHour(3)
+    .create();
+  Logger.log('✓ Trigger oprettet: ugentligOpryddingSøndag kører hver søndag kl. 3');
 }
 
 // ── FIND SHOPBOX DOWNLOAD-LINK ────────────────────────────────────────────────

@@ -2934,7 +2934,7 @@ def hent_dagens_frost_detalje(dato: str) -> List[Dict]:
             SELECT varenavn, ROUND(SUM(antal),0) AS antal,
                    COALESCE(SUM(omsaetning_ex_moms),0) AS oms
             FROM v_transaktioner
-            WHERE dato=? AND LOWER(varenavn) LIKE '%rost%'
+            WHERE dato=? AND (LOWER(varenavn) LIKE '%rost%' OR LOWER(varenavn) LIKE '%madspild%')
             GROUP BY varenavn ORDER BY oms DESC
         """, (dato,)).fetchall()
     ud = []
@@ -8676,7 +8676,7 @@ def hent_spild_dag_serie(fra: str = None, til: str = None) -> Dict:
         slut = min(til or _d.today().isoformat(), seneste or "9999-12-31")
         frost_rows = conn.execute("""
             SELECT dato, varenavn, COALESCE(SUM(omsaetning_ex_moms),0) AS kr
-            FROM v_transaktioner WHERE dato>=? AND dato<=? AND LOWER(varenavn) LIKE '%rost%'
+            FROM v_transaktioner WHERE dato>=? AND dato<=? AND (LOWER(varenavn) LIKE '%rost%' OR LOWER(varenavn) LIKE '%madspild%')
             GROUP BY dato, varenavn""", (start, slut)).fetchall()
     frost: Dict = {}
     for r in frost_rows:
@@ -11996,7 +11996,7 @@ def _db_shopbox_kontekst(conn):
     frost_per: Dict[str, float] = {}
     for fr in conn.execute(
             "SELECT dato, varenavn, COALESCE(SUM(omsaetning_ex_moms),0) AS kr "
-            "FROM v_transaktioner WHERE dato >= ? AND LOWER(varenavn) LIKE '%rost%' "
+            "FROM v_transaktioner WHERE dato >= ? AND (LOWER(varenavn) LIKE '%rost%' OR LOWER(varenavn) LIKE '%madspild%') "
             "GROUP BY dato, varenavn", (_ORGANIC_START,)).fetchall():
         navn = fr["varenavn"] or ""
         rolle = _bageri_rolle(navn)
@@ -12062,7 +12062,7 @@ def hent_spild_score(antal_uger: int = 10) -> dict:
         frost_stk_per: Dict[str, int] = {}
         for fr in conn.execute(
                 "SELECT dato, varenavn, COALESCE(SUM(antal),0) AS stk FROM v_transaktioner "
-                "WHERE dato>=? AND LOWER(varenavn) LIKE '%rost%' GROUP BY dato, varenavn",
+                "WHERE dato>=? AND (LOWER(varenavn) LIKE '%rost%' OR LOWER(varenavn) LIKE '%madspild%') GROUP BY dato, varenavn",
                 (_ORGANIC_START,)).fetchall():
             navn = fr["varenavn"] or ""
             rolle = _bageri_rolle(navn)
@@ -12230,7 +12230,7 @@ def hent_db_shopbox_maaned(aar: int = None, maaned: int = None,
             SELECT dato, varenavn, COALESCE(SUM(omsaetning_ex_moms),0) AS kr,
                    COALESCE(SUM(antal),0) AS stk
             FROM v_transaktioner
-            WHERE dato>=? AND dato<=? AND LOWER(varenavn) LIKE '%rost%'
+            WHERE dato>=? AND dato<=? AND (LOWER(varenavn) LIKE '%rost%' OR LOWER(varenavn) LIKE '%madspild%')
             GROUP BY dato, varenavn
         """, (foerste.isoformat(), sidste.isoformat())).fetchall():
             navn = fr["varenavn"] or ""

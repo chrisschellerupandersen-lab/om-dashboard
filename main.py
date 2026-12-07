@@ -4428,6 +4428,7 @@ async def api_bageri_recovery(request: Request):
                    ROUND(AVG(CASE WHEN antal>0 THEN omsætning/antal END),1) AS snitpris_incl
             FROM transaktioner
             WHERE LOWER(varenavn) LIKE '%frost%'
+               OR LOWER(varenavn) LIKE '%madspild%'
                OR LOWER(varenavn) LIKE '%i går%'
                OR LOWER(varenavn) LIKE '%igår%'
                OR LOWER(varenavn) LIKE '%dagen%'

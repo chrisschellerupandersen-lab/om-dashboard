@@ -119,7 +119,7 @@ _ORGANIC_BAKERY = [
      "seed": {"man": 4, "tir": 4, "ons": 2, "tor": 4, "fre": 6, "loe": 10, "son": 6}},
     # Nye varer (uge 49, webshop-kurv). Ingen Shopbox-SKU endnu → salg matches på navn.
     # Seed = første kurv (uge 49); priser = webshop ex moms; udsalg 2× indkøb (skøn).
-    {"navn": "Honningbombe",            "indkoeb": 19.6, "udsalg": 39.2,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
+    {"navn": "Honningbombe",            "indkoeb": 22.57, "udsalg": 36.0, "gruppe": "standard", "kilde": [], "salg_kilde": [12433],  # Shopbox: 45 kr inkl. moms, indkøb 22,57 ex moms
      "seed": {"man": 0, "tir": 10, "ons": 0, "tor": 0, "fre": 20, "loe": 0, "son": 0}},
     {"navn": "Speltbrød m. kerner",     "indkoeb": 22.0, "udsalg": 44.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 6, "son": 6}},
@@ -189,7 +189,7 @@ def _bakery_kat(n: str) -> Optional[str]:
         if "bmo" in n or "bolle" in n:
             return "Boller"                        # Kaffe m BMO (bolle med ost)
         return None
-    if any(k in n for k in ("gulerodskage", "cookie", "kage", "muffin", "brownie",
+    if any(k in n for k in ("gulerodskage", "cookie", "kage", "muffin", "brownie", "honningbomb",
                             "romkugle", "træstamme", "kokostop", "hindbærsnitte", "napoleonshat",
                             "bananbrød", "bananbrod", "finskbrød", "finskbrod")):
         return "Kage"

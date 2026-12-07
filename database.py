@@ -205,6 +205,14 @@ def _bakery_kat(n: str) -> Optional[str]:
     return None
 
 
+def _er_frost_salg(navn: str) -> bool:
+    """Reddet-salg der behandles som frost: ingen vareforbrug (købt/afregnet tidligere),
+    100 % DB på salgsdagen og vises under 'Frost salg'. Gælder Frost-varer og Madspild
+    (gårdagens varer solgt videre)."""
+    n = (navn or "").lower()
+    return "frost" in n or "madspild" in n
+
+
 def _bageri_rolle(navn: str):
     """Klassificér en solgt vare: (rolle, kategori, faktor).
     rolle = 'reddet' (frost/fra i går) eller 'frisk'. faktor = antal stk pr. salg
@@ -225,6 +233,13 @@ def _bageri_rolle(navn: str):
         else:
             kat = "Boller"
         return ("reddet", kat, faktor)
+    # "Madspild N x <vare>" (fx "Madspild 10 x surdejsboller", SKU 10549, 75 kr) = gårdagens
+    # varer, solgt videre dagen efter → reddet, med N stk pr. salg.
+    if n.startswith("madspild"):
+        mm = re.search(r"(\d+)\s*x\s+(.+)", n)
+        faktor = int(mm.group(1)) if mm and 0 < int(mm.group(1)) <= 12 else 1
+        kat = _bakery_kat(mm.group(2) if mm else n)
+        return ("reddet", kat, faktor) if kat else None
     if "i går" in n or "igår" in n:
         kat = "Brød" if "brød" in n else ("Wiener" if "wien" in n else "Boller")
         return ("reddet", kat, 1)
@@ -782,7 +797,7 @@ def init_db():
                    CASE
                        -- Frost er teknisk afregnet ved køb → 0 i vareforbrug,
                        -- så salget går ind med 100 % DB på salgsdagen.
-                       WHEN LOWER(tc.varenavn) LIKE '%frost%' THEN 0
+                       WHEN (LOWER(tc.varenavn) LIKE '%frost%' OR LOWER(tc.varenavn) LIKE '%madspild%') THEN 0
                        WHEN pp.pris_ex_moms IS NOT NULL AND pp.pris_ex_moms > 0
                            THEN tc.antal * pp.pris_ex_moms / COALESCE(NULLIF(s.portioner,0), 1)
                        WHEN s.pris_ex_moms > 0
@@ -793,7 +808,7 @@ def init_db():
                    END AS vf_korrekt,
                    tc.omsætning_korr / 1.25
                        - CASE
-                             WHEN LOWER(tc.varenavn) LIKE '%frost%' THEN 0
+                             WHEN (LOWER(tc.varenavn) LIKE '%frost%' OR LOWER(tc.varenavn) LIKE '%madspild%') THEN 0
                              WHEN pp.pris_ex_moms IS NOT NULL AND pp.pris_ex_moms > 0
                                  THEN tc.antal * pp.pris_ex_moms / COALESCE(NULLIF(s.portioner,0), 1)
                              WHEN s.pris_ex_moms > 0
@@ -2926,7 +2941,7 @@ def hent_dagens_frost_detalje(dato: str) -> List[Dict]:
     for r in rows:
         navn = r["varenavn"] or ""
         rolle = _bageri_rolle(navn)
-        if rolle and rolle[0] == "reddet" and "frost" in navn.lower():
+        if rolle and rolle[0] == "reddet" and _er_frost_salg(navn):
             ud.append({"varenavn": navn, "antal": int(r["antal"] or 0),
                        "oms_ex": round(float(r["oms"] or 0))})
     return ud
@@ -4964,7 +4979,7 @@ def hent_bagvaerk_regnskab() -> Dict:
                     continue
                 if rolle[0] == "frisk" and rolle[1] in KAT:
                     friskt += oms                      # combos (3x valgfri, kaffe+bolle)
-                elif rolle[0] == "reddet" and "frost" in (r["varenavn"] or "").lower():
+                elif rolle[0] == "reddet" and _er_frost_salg(r["varenavn"]):
                     frost += oms                       # frost/reddet solgt igen
             vareforbrug = float(f["varer_ex_fragt"] or 0)
             fragt = float(f["fragt_kr"] or 0)
@@ -5142,7 +5157,7 @@ def hent_uge_samlet_oekonomi(loen_pr_loendag: float = 300.0,
                     continue
                 if rolle[0] == "frisk" and rolle[1] in KAT:
                     salg_frisk += oms; db_pt_frisk += dbk        # combos (friskt)
-                elif rolle[0] == "reddet" and "frost" in (r["varenavn"] or "").lower():
+                elif rolle[0] == "reddet" and _er_frost_salg(r["varenavn"]):
                     salg_frost += oms; db_pt_frost += dbk        # frost/reddet (genvundet spild)
             if salg_total <= 0:
                 cur += _td(days=7); continue                 # spring tomme uger over
@@ -8667,7 +8682,7 @@ def hent_spild_dag_serie(fra: str = None, til: str = None) -> Dict:
     for r in frost_rows:
         navn = r["varenavn"] or ""
         rl = _bageri_rolle(navn)
-        if rl and rl[0] == "reddet" and "frost" in navn.lower():
+        if rl and rl[0] == "reddet" and _er_frost_salg(navn):
             k = (str(r["dato"])[:10], rl[1])
             frost[k] = frost.get(k, 0.0) + float(r["kr"] or 0)
     dage = []
@@ -11985,7 +12000,7 @@ def _db_shopbox_kontekst(conn):
             "GROUP BY dato, varenavn", (_ORGANIC_START,)).fetchall():
         navn = fr["varenavn"] or ""
         rolle = _bageri_rolle(navn)
-        if rolle and rolle[0] == "reddet" and "frost" in navn.lower():
+        if rolle and rolle[0] == "reddet" and _er_frost_salg(navn):
             frost_per[fr["dato"]] = frost_per.get(fr["dato"], 0.0) + float(fr["kr"] or 0)
     sen = conn.execute("SELECT MAX(dato) AS d FROM v_transaktioner").fetchone()
     seneste_iso = str(sen["d"])[:10] if sen and sen["d"] else "9999-12-31"
@@ -12051,7 +12066,7 @@ def hent_spild_score(antal_uger: int = 10) -> dict:
                 (_ORGANIC_START,)).fetchall():
             navn = fr["varenavn"] or ""
             rolle = _bageri_rolle(navn)
-            if rolle and rolle[0] == "reddet" and "frost" in navn.lower():
+            if rolle and rolle[0] == "reddet" and _er_frost_salg(navn):
                 frost_stk_per[fr["dato"]] = frost_stk_per.get(fr["dato"], 0) + int((fr["stk"] or 0) * rolle[2])
         day_fin = {r["dato"]: (float(r["oms_ex"] or 0), float(r["db_kr"] or 0)) for r in conn.execute(
             "SELECT dato, COALESCE(SUM(omsaetning_ex_moms),0) AS oms_ex, "
@@ -12220,7 +12235,7 @@ def hent_db_shopbox_maaned(aar: int = None, maaned: int = None,
         """, (foerste.isoformat(), sidste.isoformat())).fetchall():
             navn = fr["varenavn"] or ""
             rolle = _bageri_rolle(navn)
-            if rolle and rolle[0] == "reddet" and "frost" in navn.lower():
+            if rolle and rolle[0] == "reddet" and _er_frost_salg(navn):
                 frost_per[fr["dato"]] = frost_per.get(fr["dato"], 0.0) + float(fr["kr"] or 0)
                 frost_stk_per[fr["dato"]] = frost_stk_per.get(fr["dato"], 0) + int((fr["stk"] or 0) * rolle[2])
         # MobilePay pr. dag (ex moms = inkl ÷ 1.25) — vist som separat kolonne + 'i alt'

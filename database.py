@@ -105,14 +105,15 @@ _ORGANIC_BAKERY = [
     # Nye varer uge 48 (portal-ordre #1131). Ingen Shopbox-SKU endnu → salg kobles når SKU kendes.
     # Priser = portalens ex moms-pris (indkøb); udsalg sat til 2× indkøb som de øvrige varer (skøn).
     # Seeds = uge 48-bestilling (købes hver uge). Brunkager/Finskbrød/Vaniljekranse/VCC: 10 stk mandag.
+    # Faktureres på anden faktura (ikke med i ugens bestilling) → ingen seed, så de ikke foreslås igen.
     {"navn": "Brunkager",               "indkoeb": 20.6, "udsalg": 41.2,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
-     "seed": {"man": 10, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
+     "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
     {"navn": "Finskbrød",               "indkoeb": 20.6, "udsalg": 41.2,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
-     "seed": {"man": 10, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
+     "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
     {"navn": "Vaniljekranse",           "indkoeb": 21.6, "udsalg": 43.2,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
-     "seed": {"man": 10, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
+     "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
     {"navn": "Vanilla Chocolate Cookie", "indkoeb": 21.4, "udsalg": 42.8, "gruppe": "standard", "kilde": [], "salg_kilde": [],
-     "seed": {"man": 10, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
+     "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
     {"navn": "Julebolle",               "indkoeb": 10.0, "udsalg": 20.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
      "seed": {"man": 3, "tir": 3, "ons": 4, "tor": 4, "fre": 6, "loe": 8, "son": 10}},
     {"navn": "Julespandauer m. kirsebær", "indkoeb": 14.0, "udsalg": 28.0, "gruppe": "standard", "kilde": [], "salg_kilde": [10524],

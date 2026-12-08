@@ -8057,6 +8057,9 @@ def hent_bestillings_uge_organic(maal_uge: int, maal_aar: int,
     # lidt spild) får ekstra på fre/lør/søn, så butikken ikke løber tør på travle
     # dage. Spild-tunge varer (og risiko/kage) rører vi IKKE — de holdes stramme.
     WEEKEND_BUFFER = {"fre": 1.08, "loe": 1.18, "son": 1.18}
+    # Manuel justering pr. vare (ganges på anbefalingen). Surdejsbolle ned ~12 %: for mange
+    # bestilt i uge 49; madspild-redning giver lidt tilbage, men ikke fuld dækning.
+    _MANUEL_JUSTERING = {"Surdejsbolle": 0.88}
     SPILDFRI_TAERSKEL = 0.85          # solgt ÷ bestilt ≥ 85 % ⇒ spildfri
     _recent_mons = _ikke_ferie_bagud(forrige_mon, 3)
     _best_tot: Dict[str, float] = {}
@@ -8173,6 +8176,7 @@ def hent_bestillings_uge_organic(maal_uge: int, maal_aar: int,
                 raw = med * si * dag_fak.get(dn, 1.0) * sf * vf * trend
                 if wb:                                  # spildfri vare → weekend-buffer
                     raw *= WEEKEND_BUFFER.get(dn, 1.0)
+                raw *= _MANUEL_JUSTERING.get(p["navn"], 1.0)
                 anb_dag[dn] = int(round(raw))
         # Dage før Organic Bakery-start (fx mandag 31/8 i uge 36 = gammel bager) → 0
         for i, dn in enumerate(DAGE):

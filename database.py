@@ -263,6 +263,10 @@ def _kombo_navn(navn: str) -> str:
     # selve varen, så den samme linje vises i stedet for en anonym combo-linje.
     if "cremebolle" in n and "kirsebær" in n:
         return "Christmas cremebolle m. kirsebær"
+    # "Surdejs Spelt kernebrød" (kombo) er samme vare som Speltbrød m. kerner → samme linje,
+    # så indkøb og salg matcher.
+    if "spelt" in n and "kernebr" in n:
+        return "Speltbrød m. kerner"
     return navn
 
 

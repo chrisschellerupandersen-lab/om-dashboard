@@ -2519,6 +2519,12 @@ def hent_dagens_rest_kategori(dato: str = None) -> Dict:
         if rolle and rolle[0] == "frisk" and rolle[1] in extra:
             nm = _kombo_navn(r["varenavn"])
             n = int((r["ant"] or 0) * rolle[2])
+            # Kombo der er samme vare som en katalogvare (fx "Surdejs Spelt kernebrød" →
+            # Speltbrød m. kerner) lægges på varelinjen, ikke som separat combo-linje.
+            if nm.strip().lower() in _katalog_navne:
+                _nk = nm.strip().lower()
+                navn_extra_solgt[_nk] = navn_extra_solgt.get(_nk, 0) + n
+                continue
             _ln = next((x for x in extra[rolle[1]] if x["varenavn"] == nm), None)
             if _ln:
                 _ln["antal"] += n

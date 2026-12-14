@@ -3196,6 +3196,7 @@ body{background:linear-gradient(170deg,#f4eee2 0%, #ebe3d4 100%);
         </div>
         <div class="card">
           <div id="spilduger-status" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ash);margin-bottom:8px;">Henter…</div>
+          <div id="spilduger-top" style="margin-bottom:14px;"></div>
           <div style="overflow-x:auto;">
             <table class="aar2-tbl" id="spilduger-tabel" style="width:100%;min-width:760px;"></table>
           </div>
@@ -4247,10 +4248,33 @@ async function loadSpildUger() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     _renderSpildUger(data.uger || [], tb);
+    _renderSpildTop(data.uger || []);
     st.textContent = 'Opdateret ' + new Date().toLocaleTimeString('da-DK', {hour:'2-digit', minute:'2-digit'});
   } catch (e) {
     st.textContent = 'Kunne ikke hente spild: ' + e.message;
   }
+}
+// Oversigt: varer sorteret efter spild i kr. (summeret over alle uger, inkl. kager)
+function _renderSpildTop(uger) {
+  const box = document.getElementById('spilduger-top');
+  if (!box) return;
+  const agg = {};
+  uger.forEach(u => u.dage.forEach(d => Object.keys(d.grupper || {}).forEach(g =>
+    Object.keys(d.grupper[g]).forEach(n => {
+      const e = agg[n] = agg[n] || {navn: n, gruppe: g, kr: 0, stk: 0};
+      e.kr += d.grupper[g][n][0]; e.stk += d.grupper[g][n][1];
+    }))));
+  const liste = Object.values(agg).filter(e => e.kr > 0).sort((a, b) => b.kr - a.kr);
+  const fmt = x => Math.round(x).toLocaleString('da-DK');
+  const tot = liste.reduce((s, e) => s + e.kr, 0);
+  let h = '<div style="font-family:\'DM Mono\',monospace;font-size:11px;color:var(--ash);margin-bottom:6px;">Største spild pr. vare · alle viste uger · i alt ' + fmt(tot) + ' kr.</div>';
+  h += '<table class="aar2-tbl" style="width:100%;min-width:520px;"><thead><tr><th style="text-align:left">#</th><th style="text-align:left">Vare</th><th style="text-align:left">Gruppe</th><th style="text-align:right">Tab kr.</th><th style="text-align:right">Stk.</th><th style="text-align:right">Andel</th></tr></thead><tbody>';
+  liste.forEach((e, i) => {
+    h += '<tr><td>' + (i + 1) + '</td><td>' + e.navn + '</td><td>' + e.gruppe + '</td><td style="text-align:right;font-weight:600">' + fmt(e.kr) +
+         '</td><td style="text-align:right">' + e.stk + '</td><td style="text-align:right">' + (tot ? Math.round(e.kr / tot * 100) : 0) + ' %</td></tr>';
+  });
+  h += '</tbody></table>';
+  box.innerHTML = h;
 }
 function _renderSpildUger(uger, tb) {
   const GRP = ['Brød', 'Rugbrød', 'Boller', 'Wiener', 'Kage'];

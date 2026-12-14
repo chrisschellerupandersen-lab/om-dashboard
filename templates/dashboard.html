@@ -4291,8 +4291,7 @@ function _renderSpildUger(uger, tb) {
     return s;
   };
   let body = '';
-  GRP.forEach((g, gi) => {
-    if (!navne[g]) return;
+  const grpRow = (g, gi) => {
     body += '<tr style="cursor:pointer;background:#fbf7f2" onclick="_spildGrp(\'' + gi + '\')"><td><span id="gc-' + gi + '">▸</span> <b>' + g + '</b></td>' +
             cells((dage) => sum(dage, g, null)) + '</tr>';
     [...navne[g]].sort((a, b) => sum(uger.flatMap(u => u.dage), g, b)[0] - sum(uger.flatMap(u => u.dage), g, a)[0])
@@ -4300,9 +4299,16 @@ function _renderSpildUger(uger, tb) {
         body += '<tr class="sg-' + gi + '" style="display:none;font-size:12px;color:#555"><td style="padding-left:24px">' + n + '</td>' +
                 cells((dage) => sum(dage, g, n)) + '</tr>';
       });
+  };
+  const sumUdenKage = (dage) => { let kr = 0, stk = 0; GRP.filter(g => g !== 'Kage').forEach(g => { const [a, b] = sum(dage, g, null); kr += a; stk += b; }); return [kr, stk]; };
+  GRP.forEach((g, gi) => {
+    if (!navne[g] || g === 'Kage') return;
+    grpRow(g, gi);
   });
-  const tot = cells((dage) => { let kr = 0, stk = 0; GRP.forEach(g => { const [a, b] = sum(dage, g, null); kr += a; stk += b; }); return [kr, stk]; });
-  body += '<tr style="font-weight:bold;border-top:2px solid var(--forest,#2f4a2f)"><td>I alt</td>' + tot + '</tr>';
+  body += '<tr style="font-weight:bold;border-top:2px solid var(--forest,#2f4a2f)"><td>Sum uden kager</td>' + cells(sumUdenKage) + '</tr>';
+  if (navne['Kage']) grpRow('Kage', GRP.indexOf('Kage'));
+  const tot = cells((dage) => { const [a, b] = sumUdenKage(dage); const [k, ks] = sum(dage, 'Kage', null); return [a + k, b + ks]; });
+  body += '<tr style="font-weight:bold;border-top:1px solid #ccc"><td>I alt (inkl. kager)</td>' + tot + '</tr>';
   tb.innerHTML = '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
 }
 function _spildTog(w) {

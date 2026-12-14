@@ -3665,6 +3665,55 @@ async def api_db_dag_detalje(request: Request, dato: str):
     return database.hent_dag_detalje(dato)
 
 
+@app.get("/api/bageri/spild-uger")
+async def api_bageri_spild_uger(request: Request, antal: int = 5):
+    """Spild (kr. ex. moms + stk.) pr. uge og dag for de seneste `antal` ISO-uger,
+    grupperet Brød / Rugbrød / Boller / Wiener (fra dag-detalje) + Kage
+    (Honningbombe, Rasmus' Ølkage: bestilt − solgt pr. dag × pris). Login eller secret."""
+    if request.headers.get("X-Webhook-Secret") != WEBHOOK_SECRET and request.query_params.get("secret") != WEBHOOK_SECRET:
+        _kræv_login(request)
+    from datetime import date, timedelta
+    KAGE_PRIS = {"honningbombe": 19.6, "rasmus' ølkage": 39.6, "rasmus' ølkage": 39.6}
+    i_dag = date.today()
+    y, w, _ = i_dag.isocalendar()
+    uger_liste = []
+    for k in range(antal):
+        mon = date.fromisocalendar(y, w, 1) - timedelta(weeks=k)
+        iy, iw, _ = mon.isocalendar()
+        uger_liste.append((iy, iw, mon))
+    uger_liste.reverse()
+    uger = []
+    for iy, iw, mon in uger_liste:
+        dage_datoer = [(mon + timedelta(days=i)).isoformat() for i in range(7)]
+        bv = database.hent_bagvaerk_dag_sammenligning(iw, iy)
+        bv_kage = {}
+        for p in bv.get("produkter", []):
+            n = (p.get("varenavn") or "").strip().lower()
+            if n in KAGE_PRIS:
+                bv_kage[n] = (p.get("varenavn"), p.get("dage") or [])
+        dage_out = []
+        for i, d in enumerate(dage_datoer):
+            if date.fromisoformat(d) > i_dag:
+                break
+            grp: dict = {}
+            det = database.hent_dag_detalje(d).get("spild", {})
+            for v in det.get("varer", []):
+                g = "Rugbrød" if "rug" in (v.get("navn") or "").lower() else v.get("kategori", "Andet")
+                e = grp.setdefault(g, {}).setdefault(v["navn"], [0.0, 0])
+                e[0] += float(v.get("vaerdi") or 0)
+                e[1] += int(v.get("spild") or 0)
+            for n, (navn, dg) in bv_kage.items():
+                if i < len(dg):
+                    sp = max(0, int(dg[i].get("bestilt") or 0) - int(dg[i].get("solgt") or 0))
+                    if sp:
+                        e = grp.setdefault("Kage", {}).setdefault(navn, [0.0, 0])
+                        e[0] += sp * KAGE_PRIS[n]
+                        e[1] += sp
+            dage_out.append({"dato": d, "grupper": {g: {nv: [round(a, 2), b] for nv, (a, b) in vs.items()} for g, vs in grp.items()}})
+        uger.append({"uge": iw, "aar": iy, "dage": dage_out})
+    return {"uger": uger}
+
+
 @app.post("/api/db-shopbox/loen-override")
 async def api_db_loen_override(request: Request):
     """Skift løn til/fra for én dag i DB-Shopbox (undtagelse fra weekend-standarden).

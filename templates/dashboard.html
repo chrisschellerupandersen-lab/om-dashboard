@@ -3189,6 +3189,19 @@ body{background:linear-gradient(170deg,#f4eee2 0%, #ebe3d4 100%);
         </div>
       </div>
 
+      <div class="panel" id="p-spilduger">
+        <div class="page-hdr">
+          <h2>Spild pr. uge — Organic Bakery</h2>
+          <p>Spild i kr. ex. moms og antal stk. · Brød, Rugbrød, Boller, Wiener og Kage · klik på en uge for dagene og på en gruppe for varerne</p>
+        </div>
+        <div class="card">
+          <div id="spilduger-status" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ash);margin-bottom:8px;">Henter…</div>
+          <div style="overflow-x:auto;">
+            <table class="aar2-tbl" id="spilduger-tabel" style="width:100%;min-width:760px;"></table>
+          </div>
+        </div>
+      </div>
+
       <div class="panel" id="p-priser">
         <div class="page-hdr">
           <h2>Priser &amp; avance — Organic Bakery</h2>
@@ -4224,6 +4237,87 @@ function closeSidebar() {
 }
 
 let _navCurrentId = 'dag';
+// ── Spild pr. uge (uge → dage, gruppe → varer, kr. (stk.)) ──
+async function loadSpildUger() {
+  const st = document.getElementById('spilduger-status');
+  const tb = document.getElementById('spilduger-tabel');
+  if (!tb) return;
+  try {
+    const r = await fetch('/api/bageri/spild-uger?antal=5');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    _renderSpildUger(data.uger || [], tb);
+    st.textContent = 'Opdateret ' + new Date().toLocaleTimeString('da-DK', {hour:'2-digit', minute:'2-digit'});
+  } catch (e) {
+    st.textContent = 'Kunne ikke hente spild: ' + e.message;
+  }
+}
+function _renderSpildUger(uger, tb) {
+  const GRP = ['Brød', 'Rugbrød', 'Boller', 'Wiener', 'Kage'];
+  const DAG = ['Man','Tir','Ons','Tor','Fre','Lør','Søn'];
+  const fmt = x => (!x ? '' : Math.round(x).toLocaleString('da-DK'));
+  const cel = (kr, stk) => (!kr && !stk) ? '' : fmt(kr) + ' <span style="color:#8a8a8a;font-size:11px">(' + (stk || 0) + ')</span>';
+  // Opslag: uge -> dag -> gruppe -> vare -> [kr, stk]
+  const sum = (dage, g, n) => {
+    let kr = 0, stk = 0;
+    dage.forEach(d => {
+      const gr = (d.grupper || {})[g] || {};
+      Object.keys(gr).forEach(nv => { if (n && nv !== n) return; kr += gr[nv][0]; stk += gr[nv][1]; });
+    });
+    return [kr, stk];
+  };
+  const navne = {};
+  uger.forEach(u => u.dage.forEach(d => Object.keys(d.grupper || {}).forEach(g =>
+    Object.keys(d.grupper[g]).forEach(n => { (navne[g] = navne[g] || new Set()).add(n); }))));
+  const wid = u => 'w' + u.aar + '-' + u.uge;
+  let head = '<tr><th style="text-align:left">Gruppe / vare</th>';
+  uger.forEach(u => {
+    head += '<th onclick="_spildTog(\'' + wid(u) + '\')" style="cursor:pointer;background:var(--terracotta,#a76c4d)">' +
+            '<span id="h-' + wid(u) + '">▸</span> Uge ' + u.uge + '</th>';
+    for (let i = 0; i < 7; i++) head += '<th class="sd-' + wid(u) + '" style="display:none">' + DAG[i] + '</th>';
+  });
+  head += '</tr>';
+  const cells = (fn) => {
+    let s = '';
+    uger.forEach(u => {
+      const [kr, stk] = fn(u.dage, null);
+      s += '<td style="font-weight:600">' + cel(kr, stk) + '</td>';
+      for (let i = 0; i < 7; i++) {
+        const d = u.dage[i];
+        if (d) { const [k2, s2] = fn([d], null); s += '<td class="sd-' + wid(u) + '" style="display:none">' + cel(k2, s2) + '</td>'; }
+        else s += '<td class="sd-' + wid(u) + '" style="display:none"></td>';
+      }
+    });
+    return s;
+  };
+  let body = '';
+  GRP.forEach((g, gi) => {
+    if (!navne[g]) return;
+    body += '<tr style="cursor:pointer;background:#fbf7f2" onclick="_spildGrp(\'' + gi + '\')"><td><span id="gc-' + gi + '">▸</span> <b>' + g + '</b></td>' +
+            cells((dage) => sum(dage, g, null)) + '</tr>';
+    [...navne[g]].sort((a, b) => sum(uger.flatMap(u => u.dage), g, b)[0] - sum(uger.flatMap(u => u.dage), g, a)[0])
+      .forEach(n => {
+        body += '<tr class="sg-' + gi + '" style="display:none;font-size:12px;color:#555"><td style="padding-left:24px">' + n + '</td>' +
+                cells((dage) => sum(dage, g, n)) + '</tr>';
+      });
+  });
+  const tot = cells((dage) => { let kr = 0, stk = 0; GRP.forEach(g => { const [a, b] = sum(dage, g, null); kr += a; stk += b; }); return [kr, stk]; });
+  body += '<tr style="font-weight:bold;border-top:2px solid var(--forest,#2f4a2f)"><td>I alt</td>' + tot + '</tr>';
+  tb.innerHTML = '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
+}
+function _spildTog(w) {
+  const els = document.querySelectorAll('.sd-' + w);
+  const show = els.length && els[0].style.display === 'none';
+  els.forEach(e => e.style.display = show ? 'table-cell' : 'none');
+  document.getElementById('h-' + w).textContent = show ? '▾' : '▸';
+}
+function _spildGrp(gi) {
+  const rows = document.querySelectorAll('.sg-' + gi);
+  const show = rows.length && rows[0].style.display === 'none';
+  rows.forEach(r => r.style.display = show ? 'table-row' : 'none');
+  document.getElementById('gc-' + gi).textContent = show ? '▾' : '▸';
+}
+
 function showPanel(id, el) {
   _navCurrentId = id;
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
@@ -4239,6 +4333,7 @@ function showPanel(id, el) {
   }
   // Load specific page data
   if (id === 'bageri') loadBageri();
+  if (id === 'spilduger') loadSpildUger();
   if (id === 'priser') loadPriser();
   if (id === 'basis') loadBasis();
   if (id === 'social') loadSocial();
@@ -5977,6 +6072,7 @@ const NAV_DEFAULT = [
   {id:'mobilepay',   label:'MobilePay',             group:'Salg & økonomi',      hidden:false},
   {id:'fakturasalg', label:'Fakturasalg (B2B)',     group:'Salg & økonomi',      hidden:false},
   {id:'bageri',      label:'Bageri (Organic)',      group:'Bageri & indkøb',     hidden:false},
+  {id:'spilduger',    label:'Spild pr. uge',         group:'Bageri & indkøb',     hidden:false},
   {id:'bageriuge',   label:'Uge: bestilt vs. solgt',group:'Bageri & indkøb',     hidden:false},
   {id:'ugesammenlign',label:'Uge vs. uge (bestilling)',group:'Bageri & indkøb',  hidden:false},
   {id:'spildscore', label:'Spild-håndtering',       group:'Bageri & indkøb',     hidden:false},

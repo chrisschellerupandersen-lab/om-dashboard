@@ -149,6 +149,9 @@ _ORGANIC_BAKERY = [
      "seed": {"man": 0, "tir": 2, "ons": 0, "tor": 0, "fre": 3, "loe": 0, "son": 0}},  # NY vare (uge 43, ordre #1079) — kassesalg på SKU 10508. udsalg 79,2 = 2× kost (bekræft rigtig pris)
 ]
 
+# Indkøbspris pr. varenavn (lowercase) — fallback for spild når ugebestillingen mangler pris.
+_indkoeb_navn = {p["navn"].strip().lower(): float(p["indkoeb"]) for p in _ORGANIC_BAKERY}
+
 # Bundle-varer: sælges som 1 kasselinje, men er reelt N stk af en basisvare.
 # Nyt SKU → antal-faktor. Ganges op i alle solgt-/spild-/forslag-optællinger,
 # og SKU'et lægges i basisvarens kilde (fx 10445 i Surdejsbolle).
@@ -2868,7 +2871,10 @@ def hent_dagens_spild_vaerdi(dato: str, detaljer: bool = False):
         fam = _spild_familie(navn)
         a = fam_agg.setdefault(fam, {"kat": kat, "bestilt": 0, "pris": 0.0, "navne": []})
         a["bestilt"] += int(b["ant"] or 0)
-        a["pris"] = max(a["pris"], float(b["pris_ex_moms"] or 0))
+        # Pris fra ugebestillingen; mangler den (0), falder vi tilbage til katalogets indkøbspris
+        # så spildet får en kostpris i stedet for at blive værdisat til 0 kr.
+        pris_b = float(b["pris_ex_moms"] or 0) or _indkoeb_navn.get(navn.strip().lower(), 0.0)
+        a["pris"] = max(a["pris"], pris_b)
         a["navne"].append(navn)
     solgt_fam_total = 0
     for fam, a in fam_agg.items():

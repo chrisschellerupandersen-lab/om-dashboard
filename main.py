@@ -1995,7 +1995,7 @@ async def api_bestillings_anbefaling(
         iso = date.today().isocalendar()
         uge = iso[1] + 1
         aar = iso[0]
-        if uge > 52:
+        if uge > database.uger_i_aar(aar):
             uge = 1
             aar += 1
     if aar is None:
@@ -2494,7 +2494,7 @@ async def api_bestilling_eksport(
         iso = date.today().isocalendar()
         uge = iso[1] + 1
         aar = iso[0]
-        if uge > 52:
+        if uge > database.uger_i_aar(aar):
             uge = 1
             aar += 1
     if aar is None:
@@ -3088,7 +3088,7 @@ async def api_spild_overblik(request: Request):
     from datetime import date
     iso  = date.today().isocalendar()
     uge, aar = iso[1], iso[0]
-    prev_uge = uge - 1 if uge > 1 else 52
+    prev_uge = uge - 1 if uge > 1 else database.uger_i_aar(aar - 1)
     prev_aar = aar if uge > 1 else aar - 1
     denne  = database.hent_spild_uge_overblik(uge,      aar)
     forrig = database.hent_spild_uge_overblik(prev_uge, prev_aar)
@@ -3953,7 +3953,7 @@ async def api_bestilling_anbefaling_webhook(
         iso = date.today().isocalendar()
         uge = iso[1] + 1
         aar = iso[0]
-        if uge > 52:
+        if uge > database.uger_i_aar(aar):
             uge = 1
             aar += 1
     if aar is None:
@@ -4556,8 +4556,8 @@ async def api_morgenbriefing(request: Request):
         aktuel_klar = False; aktuel_stk = 0
 
     # Næste uges bestilling (skal laves inden torsdag)
-    naeste_uge  = uge + 1 if uge < 52 else 1
-    naeste_aar  = aar if uge < 52 else aar + 1
+    naeste_uge  = uge + 1 if uge < database.uger_i_aar(aar) else 1
+    naeste_aar  = aar if uge < database.uger_i_aar(aar) else aar + 1
     try:
         naeste_d = database.hent_bestillings_uge(naeste_uge, naeste_aar)
         bestilling_klar = naeste_d.get("faktisk", False) or (naeste_d.get("total_stk", 0) > 0)

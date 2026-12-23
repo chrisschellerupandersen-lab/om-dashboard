@@ -82,6 +82,13 @@ _SERVICE_FAKTOR = {"risiko": 0.95, "standard": 1.05, "kage": 0.90}
 #   navn, indkøbspris ex moms, udsalgspris ex moms, risikogruppe,
 #   kilde = gamle varenumre hvis sell-through mappes fra (bro til historik).
 # Snegle + konfekt udgår (ingen kilde-mapping). Grovbirkes foldes ind i Tebirkes.
+def uger_i_aar(aar: int) -> int:
+    """Antal ISO-uger i et år: 53 for fx 2026, ellers 52.
+    28. december ligger altid i årets sidste ISO-uge."""
+    from datetime import date as _dato
+    return _dato(aar, 12, 28).isocalendar()[1]
+
+
 _ORGANIC_BAKERY = [
     {"navn": "Surdejsbolle",            "indkoeb": 6.0,  "udsalg": 12.0,  "gruppe": "standard", "kilde": [10049, 10050, 10051, 10424, 10445]},  # +10424 nyt SKU, +10445 bundle "4 x surdejsboller" (×4)
     {"navn": "Surdejsbolle m. sesam",   "indkoeb": 6.0,  "udsalg": 12.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [10426],
@@ -5870,11 +5877,11 @@ def hent_spild_dagsniveau(uge: int, aar: int) -> Dict:
     prev_uge = uge - 1
     prev_aar = aar
     if prev_uge < 1:
-        prev_uge = 52
         prev_aar = aar - 1
+        prev_uge = uger_i_aar(prev_aar)
     next_uge = uge + 1
     next_aar = aar
-    if next_uge > 52:
+    if next_uge > uger_i_aar(aar):
         next_uge = 1
         next_aar = aar + 1
 
@@ -6315,8 +6322,8 @@ def hent_spild_dagsniveau(uge: int, aar: int) -> Dict:
                 h_uge = uge - w
                 h_aar = aar
                 while h_uge < 1:
-                    h_uge += 52
                     h_aar -= 1
+                    h_uge += uger_i_aar(h_aar)
                 h_jan4 = _date(h_aar, 1, 4)
                 h_man = h_jan4 - timedelta(days=h_jan4.weekday()) + timedelta(weeks=h_uge - 1)
                 h_datoer = [(h_man + timedelta(days=i)).isoformat() for i in range(7)]
@@ -9604,7 +9611,7 @@ def generer_beregner_kontekst(maal_uge: int, maal_aar: int, api_key: str,
         mon = _d.fromisocalendar(maal_aar, maal_uge, 1)
         sun = mon + _td(days=6)
 
-        prev_uge = maal_uge - 1 if maal_uge > 1 else 52
+        prev_uge = maal_uge - 1 if maal_uge > 1 else uger_i_aar(maal_aar - 1)
         prev_aar = maal_aar if maal_uge > 1 else maal_aar - 1
         prev_mon = _d.fromisocalendar(prev_aar, prev_uge, 1)
         prev_sun = prev_mon + _td(days=6)
@@ -10213,8 +10220,9 @@ def hent_management_data(uge: int = None, aar: int = None) -> dict:
             "SELECT varenavn, total_antal FROM ugebestillinger WHERE uge=? AND aar=? ORDER BY total_antal DESC LIMIT 15",
             (uge, aar)
         ).fetchall()
-        next_uge = uge + 1 if uge < 52 else 1
-        next_aar = aar if uge < 52 else aar + 1
+        _uger_aar = uger_i_aar(aar)
+        next_uge = uge + 1 if uge < _uger_aar else 1
+        next_aar = aar if uge < _uger_aar else aar + 1
         best_nxt = conn.execute(
             "SELECT varenavn, total_antal FROM ugebestillinger WHERE uge=? AND aar=? ORDER BY total_antal DESC LIMIT 15",
             (next_uge, next_aar)

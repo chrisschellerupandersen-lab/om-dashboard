@@ -8383,6 +8383,25 @@ def hent_bestillings_uge_organic(maal_uge: int, maal_aar: int,
         if m.get("total_bestilt") is not None:
             m["afvig_bestilt"] = m["total_bestilt"] - m["total_anbefalet"]
 
+    # ── Lukkede dage (juleluk) ─────────────────────────────────────────────────
+    # Butikken er lukket tor 24/12 + fre 25/12 2026. Uge 52 og 53 (31/12 + 1/1) har
+    # derfor ingen forslag på tor/fre. Tallene nulstilles (ikke flyttet), så de
+    # lukkede dage ikke fylder i indkøb.
+    _LUKKEDE_DAGE = {(2026, 52): ("tor", "fre"), (2026, 53): ("tor", "fre")}
+    _lukket = _LUKKEDE_DAGE.get((maal_aar, maal_uge), ())
+    if _lukket:
+        for m in _prod_map.values():
+            if not any(m["anbefalet"].get(d, 0) for d in _lukket):
+                continue
+            for d in _lukket:
+                m["anbefalet"][d] = 0
+            m["total_anbefalet"] = sum(m["anbefalet"].values())
+            m["total_pris"] = round(m["total_anbefalet"] * m["pris_ex_moms"], 2)
+            m["db_ved_salg"] = round(m["total_anbefalet"]
+                                     * (m["udsalg_ex_moms"] - m["indkoeb_ex_moms"]), 2)
+            if m.get("total_bestilt") is not None:
+                m["afvig_bestilt"] = m["total_bestilt"] - m["total_anbefalet"]
+
     # Kombo-salg i forrige hele uge (3x valgfri wienerbrød, kaffe+bolle m.fl.) ligger
     # på egne varenumre uden for katalogets SKU'er → tilføjes som egne KOMBO-linjer pr.
     # kategori, så "Solgt (forrige uge)"-totalen matcher det faktiske salg (som på

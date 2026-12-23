@@ -1589,7 +1589,7 @@ body{background:linear-gradient(170deg,#f4eee2 0%, #ebe3d4 100%);
             <span id="mgmt-timestamp" style="font-size:11px;color:var(--ash);font-family:'DM Mono',monospace;"></span>
             <div style="display:flex;gap:6px;align-items:center;font-size:12px;">
               <label style="color:var(--ash);font-family:'DM Mono',monospace;font-size:9px;">Uge</label>
-              <input id="mgmt-uge" type="number" min="1" max="52"
+              <input id="mgmt-uge" type="number" min="1" max="53"
                 style="width:50px;padding:6px 8px;border:1px solid var(--border);border-radius:3px;font-family:'DM Mono',monospace;font-size:11px;" />
               <label style="color:var(--ash);font-family:'DM Mono',monospace;font-size:9px;">År</label>
               <input id="mgmt-aar" type="number" min="2020" max="2099"
@@ -4542,7 +4542,7 @@ async function loadBageri(){
   if (_bageriUge === null){
     const iso = _isoUgeIdag();
     let u = iso.uge + 1, a = iso.aar;
-    if (u > 52){ u = 1; a++; }
+    if (u > _ugerIAar(a)){ u = 1; a++; }
     // Før 1/9-2026: vis uge 36 (første Organic Bakery-uge) som udgangspunkt
     if (_datoStr(_bageriMandag(a, u)) < '2026-08-31'){ u = 36; a = 2026; }
     _bageriUge = u; _bageriAar = a;
@@ -4550,10 +4550,12 @@ async function loadBageri(){
   _bageriRender();
   _bageriTrendRender();
 }
+// Antal ISO-uger i et år (53 for fx 2026). 28. dec ligger altid i årets sidste uge.
+function _ugerIAar(a){ return _isoUgeAf(new Date(a, 11, 28)).uge; }
 function bageriUge(delta){
   _bageriUge += delta;
-  if (_bageriUge < 1){ _bageriUge = 52; _bageriAar--; }
-  if (_bageriUge > 52){ _bageriUge = 1; _bageriAar++; }
+  if (_bageriUge < 1){ _bageriAar--; _bageriUge = _ugerIAar(_bageriAar); }
+  if (_bageriUge > _ugerIAar(_bageriAar)){ _bageriUge = 1; _bageriAar++; }
   _bageriRender();
 }
 function bageriProfil(p){ _bageriProfil = p; _bageriRender(); }
@@ -4591,7 +4593,7 @@ async function _bageriPrevBestMap(){
 // Regulering af bestilling er kun tilladt i indeværende + næste uge
 function _bageriUgeRedigerbar(){
   const iso = _isoUgeIdag();
-  let nx = { uge: iso.uge + 1, aar: iso.aar }; if (nx.uge > 52){ nx.uge = 1; nx.aar++; }
+  let nx = { uge: iso.uge + 1, aar: iso.aar }; if (nx.uge > _ugerIAar(nx.aar)){ nx.uge = 1; nx.aar++; }
   return (_bageriUge === iso.uge && _bageriAar === iso.aar)
       || (_bageriUge === nx.uge && _bageriAar === nx.aar);
 }
@@ -11222,8 +11224,8 @@ async function loadDagsoverblik() {
 function dagUgeSkift(delta) {
   if (_dagUge === null) return;
   _dagUge += delta;
-  if (_dagUge < 1)  { _dagUge = 52; _dagAar--; }
-  if (_dagUge > 52) { _dagUge = 1;  _dagAar++; }
+  if (_dagUge < 1)  { _dagAar--; _dagUge = _ugerIAar(_dagAar); }
+  if (_dagUge > _ugerIAar(_dagAar)) { _dagUge = 1;  _dagAar++; }
   _loadDagUge(_dagUge, _dagAar);
 }
 
@@ -12452,8 +12454,8 @@ function _spildNav(retning) {
   if (!_spildUge) return;
   let uge = _spildUge + retning;
   let aar = _spildAar;
-  if (uge < 1) { uge = 52; aar--; }
-  if (uge > 52) { uge = 1; aar++; }
+  if (uge < 1) { aar--; uge = _ugerIAar(aar); }
+  if (uge > _ugerIAar(aar)) { uge = 1; aar++; }
   _spildHent(uge, aar);
 }
 
@@ -13390,7 +13392,7 @@ async function bernEksporter() {
 async function loadBeregner() {
   const iso = _isoUgeIdag();
   let uge = iso.uge + 1, aar = iso.aar;
-  if (uge > 52) { uge = 1; aar++; }
+  if (uge > _ugerIAar(aar)) { uge = 1; aar++; }
   try { window._bernAnb = await api('/api/bagvaerk/anbefaling?antal=12'); } catch (e) { window._bernAnb = {}; }
   await loadBernUge(uge, aar);
   bernLoadSidstSolgt();
@@ -13980,12 +13982,12 @@ async function bernCellSave(td) {
 
 function bernPrev() {
   let u = _bernUge - 1, a = _bernAar;
-  if (u < 1) { u = 52; a--; }
+  if (u < 1) { a--; u = _ugerIAar(a); }
   loadBernUge(u, a);  // Ikke auto-analyze - bruger skal klikke "Opdater analyse"
 }
 function bernNext() {
   let u = _bernUge + 1, a = _bernAar;
-  if (u > 52) { u = 1; a++; }
+  if (u > _ugerIAar(a)) { u = 1; a++; }
   loadBernUge(u, a);  // Ikke auto-analyze - bruger skal klikke "Opdater analyse"
 }
 

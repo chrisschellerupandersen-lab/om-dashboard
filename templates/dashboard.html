@@ -5527,8 +5527,8 @@ async function loadDbsMaaned(val){
     + tile('Frost salg', t.frost_salg, 'var(--moss)')
     + tile('Netto spild', _nettoSpild, '#8a6d3a')
     + tile('Netto spild/dag', Math.round(_nettoSpild/_dbsDage), '#8a6d3a')
-    + tile('Resultat e. spild/frost', (t.resultat||0)-_nettoSpild,
-           ((t.resultat||0)-_nettoSpild)>=0?'var(--moss)':'var(--danger)')
+    + tile('Resultat e. spild', (t.resultat||0)-(t.vaerdi_spild||0),
+           ((t.resultat||0)-(t.vaerdi_spild||0))>=0?'var(--moss)':'var(--danger)')
     + prognoseTile;
   // Justeret for MobilePay — egne nøgletal (MobilePay = uvarekoblet bagværkssalg)
   const _jEl = document.getElementById('dbs-just-tot');
@@ -5537,7 +5537,7 @@ async function loadDbsMaaned(val){
         <div style="font-family:'DM Sans',sans-serif;font-size:9px;letter-spacing:.01em;text-transform:none;color:var(--moss);margin-bottom:5px;">${lbl}</div>
         <div style="font-size:20px;font-weight:700;line-height:1;color:${clr||'var(--ink)'};">${_dbsKr(val)}</div>
         ${sub?`<div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--ash);margin-top:4px;">${sub}</div>`:''}</div>`;
-    const _resEsBase = (t.resultat||0)-_nettoSpild;
+    const _resEsBase = (t.resultat||0)-(t.vaerdi_spild||0);   // frost er allerede i DB → brutto spild
     const _dRes = (j.resultat_e_spild||0) - _resEsBase;
     const _mpDb = (j.db_kr||0)-(t.db_kr||0);
     const _jNettoSpildDag = Math.round((j.netto_spild||0)/_dbsDage);
@@ -5605,7 +5605,7 @@ async function loadDbsMaaned(val){
       ${_spildStkCell(x.bestilt_stk, x.solgt_stk, x.spild_stk, x.frost_stk, x.dato)}
       <td style="text-align:right;color:var(--ash);${x.vaerdi_spild>0?'cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;':''}" ${x.vaerdi_spild>0?`title="Klik for at se hvad spildet består af" onclick="dbsDagDetalje('${x.dato}','spild',this)"`:''}>${x.vaerdi_spild>0?_dbsKr(x.vaerdi_spild):'—'}</td>
       <td style="text-align:right;color:var(--moss);${x.frost_salg>0?'cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;':''}" ${x.frost_salg>0?`title="Klik for at se frost-salget" onclick="dbsDagDetalje('${x.dato}','frost',this)"`:''}>${x.frost_salg>0?_dbsKr(x.frost_salg):'—'}</td>
-      ${(()=>{const ns=(x.vaerdi_spild||0)-(x.frost_salg||0); const re=(x.resultat||0)-ns; const reClr=re>=0?'var(--moss)':'var(--danger)';
+      ${(()=>{const ns=(x.vaerdi_spild||0)-(x.frost_salg||0); const re=(x.resultat||0)-(x.vaerdi_spild||0); const reClr=re>=0?'var(--moss)':'var(--danger)';
         return `<td style="text-align:right;color:#8a6d3a;">${ns?_dbsKr(ns):'—'}</td>`
              + `<td style="text-align:right;font-weight:700;color:${reClr};">${_dbsKr(re)}</td>`;})()}</tr>`;
   });
@@ -5650,7 +5650,7 @@ async function loadDbsMaaned(val){
       ${_spildStkCell(t.bestilt_stk, t.solgt_stk, t.spild_stk, t.frost_stk, null)}
       <td style="text-align:right;color:var(--ash);">${_dbsKr(t.vaerdi_spild)}</td>
       <td style="text-align:right;color:var(--moss);">${_dbsKr(t.frost_salg)}</td>
-      ${(()=>{const ns=(t.vaerdi_spild||0)-(t.frost_salg||0); const re=(t.resultat||0)-ns; const reClr=re>=0?'var(--moss)':'var(--danger)';
+      ${(()=>{const ns=(t.vaerdi_spild||0)-(t.frost_salg||0); const re=(t.resultat||0)-(t.vaerdi_spild||0); const reClr=re>=0?'var(--moss)':'var(--danger)';
         return `<td style="text-align:right;color:#8a6d3a;">${_dbsKr(ns)}</td>`
              + `<td style="text-align:right;color:${reClr};">${_dbsKr(re)}</td>`;})()}</tr>`;
   html += `<tr style="border-top:1px dashed var(--moss);font-weight:600;color:var(--moss);" title="Antager MobilePay = uvarekoblet bagværkssalg (samme avance): vareforbrug lægges på, og tilsvarende spild reklassificeres som solgt.">
@@ -8017,7 +8017,7 @@ async function loadDagRes(){
       if (parseInt(String(x.dato).slice(8,10)) <= dagNr && x.adj_resultat_e_spild != null) foerSum = (foerSum || 0) + x.adj_resultat_e_spild;
     });
     const t = nu.total || {}, j = nu.justeret;
-    const basis = (t.resultat || 0) - ((t.vaerdi_spild || 0) - (t.frost_salg || 0));      // rent Shopbox-resultat e. spild
+    const basis = (t.resultat || 0) - (t.vaerdi_spild || 0);      // rent Shopbox-resultat e. spild (frost er i DB)
     _dagRes = { val: j.resultat_e_spild, vsShopbox: (j.resultat_e_spild || 0) - basis, mp: j.mp_ex, foerSum, dagMap,
                 navn: nu.maaned_navn || '' };
     renderDagRes();
@@ -8038,7 +8038,7 @@ function renderDagRes(){
       'ingen data for dagen endnu' + (r.val != null ? ` · måned til dato ${_krRaa(r.val)}` : ''), _krRaa);
     else {
       const val = dg.adj_resultat_e_spild;
-      const basis = (dg.resultat || 0) - ((dg.vaerdi_spild || 0) - (dg.frost_salg || 0));   // rent Shopbox-resultat e. spild
+      const basis = (dg.resultat || 0) - (dg.vaerdi_spild || 0);   // rent Shopbox-resultat e. spild (frost er i DB)
       const vs = val - basis;
       const d7 = new Date(c.dato + 'T00:00:00Z'); d7.setUTCDate(d7.getUTCDate() - 7);
       const fd = r.dagMap[d7.toISOString().slice(0,10)];

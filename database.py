@@ -2195,7 +2195,9 @@ def hent_uger(aar: int = None, til_dato: bool = False) -> List[Dict]:
         row["levering"] = komp["levering"]
         row["netto_spild"] = komp["netto_spild"]
         row["resultat"] = round(res)
-        row["resultat_e_spild"] = round(res - komp["netto_spild"])
+        # Frost-salg er allerede i db_kr (100 % DB), så der trækkes BRUTTO spild fra — ikke netto
+        # (netto = brutto − frost ville tælle frost to gange).
+        row["resultat_e_spild"] = round(res - komp["brutto_spild"])
         # Justeret for MobilePay (antag MobilePay = uvarekoblet bagværkssalg, samme DG):
         # vareforbrug lægges på MobilePay-salget, og tilsvarende spild reklassificeres
         # som solgt (cap: ugens netto spild). Samme model som DB-Shopbox-visningen.
@@ -2204,13 +2206,13 @@ def hent_uger(aar: int = None, til_dato: bool = False) -> List[Dict]:
         dgf_u    = (float(row.get("db_kr") or 0) / oms_ex_u) if oms_ex_u > 0 else 0.0
         mp_vf_u  = round(mp_ex_u * (1 - dgf_u))
         mp_db_u  = mp_ex_u - mp_vf_u
-        ns_u     = float(komp["netto_spild"] or 0)
-        credit_u = min(mp_vf_u, max(0.0, ns_u))
-        adj_ns_u = ns_u - credit_u
+        bru_u    = float(komp["brutto_spild"] or 0)
+        credit_u = min(mp_vf_u, max(0.0, bru_u))
+        adj_bru_u = bru_u - credit_u
         row["mp_vf"] = mp_vf_u
         row["adj_db_kr"] = round(float(row.get("db_kr") or 0) + mp_db_u)
-        row["adj_netto_spild"] = round(adj_ns_u)
-        row["adj_resultat_e_spild"] = round(res + mp_db_u - adj_ns_u)
+        row["adj_netto_spild"] = round(float(komp["netto_spild"] or 0) - credit_u)
+        row["adj_resultat_e_spild"] = round(res + mp_db_u - adj_bru_u)
         resultat.append(row)
     return resultat
 
@@ -11936,7 +11938,7 @@ def hent_db_shopbox(aar: int = None, antal_dage: int = 30,
             "dg_pct": round(db / oms * 100, 1) if oms > 0 else 0.0,
             "loen": komp["loen"], "omk": komp["omk"], "levering": komp["levering"],
             "frost_salg": komp["frost_salg"], "netto_spild": komp["netto_spild"],
-            "resultat": round(res), "resultat_e_spild": round(res - komp["netto_spild"]),
+            "resultat": round(res), "resultat_e_spild": round(res - komp["brutto_spild"]),
         })
 
     return {"dage": dage, "uger": uger, "maaneder": maaneder}
@@ -12391,11 +12393,13 @@ def hent_db_shopbox_maaned(aar: int = None, maaned: int = None,
         dgf = (db_d / oms_d) if oms_d > 0 else period_dg_frac
         mp_vf = round(mp_d * (1 - dgf))          # vareforbrug på MobilePay-varerne
         mp_db = mp_d - mp_vf                      # MobilePay-dækningsbidrag
-        ns = dd["vaerdi_spild"] - dd["frost_salg"]   # netto spild (uden justering)
-        credit = min(mp_vf, max(0, ns))          # spild der reklassificeres til solgt
+        # Frost er allerede i db_kr → resultat e. spild trækker BRUTTO spild (ikke netto)
+        bru = dd["vaerdi_spild"]
+        ns = bru - dd["frost_salg"]              # netto spild (kun visning)
+        credit = min(mp_vf, max(0, bru))         # spild der reklassificeres til solgt
         adj_ns = ns - credit
-        adj_vaerdi = dd["vaerdi_spild"] - credit  # værdi spild efter MobilePay-salg
-        adj_res_es = (dd["resultat"] + mp_db) - adj_ns
+        adj_vaerdi = bru - credit                # værdi spild efter MobilePay-salg
+        adj_res_es = (dd["resultat"] + mp_db) - adj_vaerdi
         dd["mp_vf"] = mp_vf
         dd["adj_db_kr"] = round(db_d + mp_db)
         dd["adj_netto_spild"] = round(adj_ns)

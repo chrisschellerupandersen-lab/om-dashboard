@@ -1907,7 +1907,8 @@ def hent_omsaetning_matrix(uger: int = 16) -> Dict:
         rec["spild"][wd - 1] = spild_day.get(dt, 0)
         rec["brutto"][wd - 1] = brutto_day.get(dt, 0)
         rec["frost"][wd - 1] = frost_day.get(dt, 0)
-        rec["res_e_spild"][wd - 1] = res_day.get(dt, 0) - spild_day.get(dt, 0)
+        # Frost er allerede i res_day (100 % DB) → træk BRUTTO spild, ikke netto
+        rec["res_e_spild"][wd - 1] = res_day.get(dt, 0) - brutto_day.get(dt, 0)
     iso_i = _d.today().isocalendar()
     ud = []
     for key in sorted(wk.keys(), reverse=True):
@@ -12172,7 +12173,7 @@ def hent_spild_score(antal_uger: int = 10) -> dict:
         pct_n = round(spild_n / bestilt * 100, 1) if bestilt > 0 else 0.0
         pct_b = round(spild_b / bestilt * 100, 1) if bestilt > 0 else 0.0
         resultat = db - (loen + omk + levering)
-        res_e = resultat - spild_kr_netto
+        res_e = resultat - spild_kr          # frost er i db → brutto spild (ikke netto)
         pct_res = round(spild_kr_netto / resultat * 100, 1) if resultat > 0 else None
         out.append({
             "aar": wy, "uge": ww, "bestilt_stk": bestilt,

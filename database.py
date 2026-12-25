@@ -121,19 +121,19 @@ _ORGANIC_BAKERY = [
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
     {"navn": "Vanilla Chocolate Cookie", "indkoeb": 21.4, "udsalg": 42.8, "gruppe": "standard", "kilde": [], "salg_kilde": [],
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 0, "loe": 0, "son": 0}},
-    {"navn": "Julebolle",               "indkoeb": 10.0, "udsalg": 20.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
+    {"navn": "Julebolle",               "indkoeb": 10.0, "udsalg": 20.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [], "udgaaet": True,  # kan ikke bestilles mere (dec 2026, Chris) — fjern flaget for at genoptage
      "seed": {"man": 3, "tir": 3, "ons": 4, "tor": 4, "fre": 6, "loe": 8, "son": 10}},
     {"navn": "Julespandauer m. kirsebær", "indkoeb": 14.0, "udsalg": 28.0, "gruppe": "standard", "kilde": [], "salg_kilde": [10524],
      "seed": {"man": 4, "tir": 4, "ons": 2, "tor": 4, "fre": 6, "loe": 10, "son": 6}},
     # Nye varer (uge 49, webshop-kurv). Ingen Shopbox-SKU endnu → salg matches på navn.
     # Seed = første kurv (uge 49); priser = webshop ex moms; udsalg 2× indkøb (skøn).
-    {"navn": "Honningbombe",            "indkoeb": 19.6, "udsalg": 36.0, "gruppe": "standard", "kilde": [], "salg_kilde": [12433],  # Shopbox: 45 kr inkl. moms (udsalg 36 ex moms); indkøb 19,60 rettet på varen
+    {"navn": "Honningbombe",            "indkoeb": 19.6, "udsalg": 36.0, "gruppe": "standard", "kilde": [], "salg_kilde": [12433], "udgaaet": True,  # udgår (dec 2026, Chris) — fjern flaget for at genoptage.Shopbox: 45 kr inkl. moms (udsalg 36 ex moms); indkøb 19,60 rettet på varen
      "seed": {"man": 0, "tir": 10, "ons": 0, "tor": 0, "fre": 20, "loe": 0, "son": 0}},
-    {"navn": "Speltbrød m. kerner",     "indkoeb": 22.0, "udsalg": 44.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [],
+    {"navn": "Speltbrød m. kerner",     "indkoeb": 22.0, "udsalg": 44.0,  "gruppe": "standard", "kilde": [], "salg_kilde": [], "udgaaet": True,  # kan ikke bestilles mere (dec 2026, Chris) — fjern flaget for at genoptage
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 6, "son": 6}},
     # Nye varer (uge 49, portal-ordre #1149). Shopbox-SKU kommer når varerne er oprettet der → salg matches på navn indtil da.
     # Seed = ordre #1149; indkøb = portalens ex moms-pris; udsalg 2× indkøb (skøn).
-    {"navn": "Christmas cremebolle m. kirsebær", "indkoeb": 20.6, "udsalg": 41.2, "gruppe": "standard", "kilde": [], "salg_kilde": [10544],
+    {"navn": "Christmas cremebolle m. kirsebær", "indkoeb": 20.6, "udsalg": 41.2, "gruppe": "standard", "kilde": [], "salg_kilde": [10544], "udgaaet": True,  # kan ikke bestilles mere (dec 2026, Chris) — fjern flaget for at genoptage
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 6, "son": 6}},
     {"navn": "Rasmus' Ølkage",          "indkoeb": 39.6, "udsalg": 79.2,  "gruppe": "kage",     "kilde": [], "salg_kilde": [],
      "seed": {"man": 0, "tir": 0, "ons": 0, "tor": 0, "fre": 4, "loe": 0, "son": 0}},
